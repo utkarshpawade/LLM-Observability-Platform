@@ -1,0 +1,26 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Pinned versions used across workspaces via `catalog:` references in package.json.
+# Bump here, picks up everywhere.
+catalog:
+  typescript: ^5.6.3
+  "@types/node": ^22.9.0
+  tsx: ^4.19.2
+  vitest: ^2.1.5
+  zod: ^3.23.8
+
+  # Linting + formatting
+  eslint: ^9.15.0
+  "@eslint/js": ^9.15.0
+  typescript-eslint: ^8.15.0
+  prettier: ^3.3.3
+  globals: ^15.12.0
+
+  # Web (apps/web)
+  next: ^15.1.0
+  react: ^19.0.0
+  "react-dom": ^19.0.0
+  "@types/react": ^19.0.0
+  "@types/react-dom": ^19.0.0

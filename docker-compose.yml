@@ -1,0 +1,67 @@
+# Local dev stack for Lensight. Brings up Postgres, ClickHouse, and Redis.
+# All three use named volumes (no bind mounts) so this works cleanly on Windows.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lensight-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lensight
+      POSTGRES_PASSWORD: lensight_dev
+      POSTGRES_DB: lensight
+    ports:
+      - "5432:5432"
+    volumes:
+      - lensight_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lensight -d lensight"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.10-alpine
+    container_name: lensight-clickhouse
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: lensight
+      CLICKHOUSE_USER: lensight
+      CLICKHOUSE_PASSWORD: lensight_dev
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ports:
+      - "8123:8123" # HTTP interface (used by @clickhouse/client)
+      - "9000:9000" # Native TCP interface
+    volumes:
+      - lensight_clickhouse_data:/var/lib/clickhouse
+      - lensight_clickhouse_logs:/var/log/clickhouse-server
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: lensight-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - lensight_redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  lensight_postgres_data:
+  lensight_clickhouse_data:
+  lensight_clickhouse_logs:
+  lensight_redis_data:

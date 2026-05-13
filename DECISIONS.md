@@ -1,0 +1,37 @@
+# DECISIONS
+
+One paragraph per non-obvious technical decision: date, decision, alternatives considered, rationale. Per brief §8.
+
+---
+
+## 2026-05-14 — Denormalize trace-level fields into every span row
+
+**Decision:** `user_id`, `session_id`, `tags`, and `metadata` are stored on every span row in ClickHouse, not just the root span.
+
+**Alternatives considered:** Store these fields only on the root span (where `parent_span_id IS NULL`); resolve via self-join when filtering. Saves storage but every dashboard query needs the join.
+
+**Rationale:** ClickHouse is columnar with strong compression — repeating low-cardinality strings (`user_id`, `session_id`, tags) costs little after compression. Filtering traces by `user_id` or `tag` is one of the most common queries the trace list page will run; eating a join for every page load is a worse tradeoff than paying compressed storage once. Filtering also benefits from `user_id` being in the ORDER BY proximity (well, secondary — primary order key remains `(project_id, toStartOfHour(start_time), trace_id, span_id)`), so range scans are cheap. The brief's §5 explicitly recommended this; this entry records the choice for posterity.
+
+**Revisit if:** storage cost becomes a real concern (unlikely on hobby-project scale), or we add high-cardinality metadata blobs that would balloon per-row size — at which point we'd split `metadata` off into a sidecar table while keeping `user_id`/`session_id`/`tags` denormalized.
+
+---
+
+## 2026-05-14 — Local dev infra is docker-compose; cloud services deferred to Phase 6
+
+**Decision:** During Phase 1–5, Postgres + ClickHouse + Redis all run via `docker-compose.yml` at the repo root. Neon, Upstash, and ClickHouse Cloud are provisioned only when we deploy in Phase 6.
+
+**Alternatives considered:** Provision Neon/Upstash/ClickHouse Cloud from day one to avoid environment drift between dev and prod.
+
+**Rationale:** Free-tier connection latency from a Windows dev box to a remote Postgres is a real friction tax for the inner loop (migrations, seeds, fast tests). Local Docker is faster, offline-capable, and removes the risk of bumping into free-tier limits during load testing in Phase 6. Drift risk is small because both ends are the same major version of each engine; we'll smoke-test against the cloud stack as part of the Phase 6 deploy PR.
+
+---
+
+## 2026-05-14 — Drizzle for Postgres only; ClickHouse DDL as raw SQL migrations
+
+**Decision:** Drizzle ORM owns the Postgres schema and migrations. ClickHouse DDL lives as numbered `.sql` files in `packages/db/clickhouse/migrations/` applied by a small Node runner.
+
+**Alternatives considered:** A third-party ClickHouse migration tool (e.g. `golang-migrate`, `clickhouse-migrator`). Or stuffing ClickHouse DDL into Drizzle journal files (it doesn't support this — Drizzle's ClickHouse driver is read-only at time of writing).
+
+**Rationale:** Adding another tool/binary for ~5 ClickHouse migrations across the project is overkill. A 50-line Node runner that tracks applied migrations in a `_schema_migrations` ClickHouse table is small, testable, and avoids a non-TS dependency in the toolchain.
+
+**Revisit if:** we end up with 20+ ClickHouse migrations or need branching/squashing semantics.

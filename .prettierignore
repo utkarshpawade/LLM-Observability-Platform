@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.next/
+coverage/
+pnpm-lock.yaml
+*.tsbuildinfo
+.docker-data/
+
+# User-owned source docs — not ours to reformat.
+claude-code-project-brief.md
