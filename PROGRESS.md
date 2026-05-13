@@ -69,6 +69,15 @@ PR stack for Phase 1 (each independently reviewable):
 ### Session log
 
 - **2026-05-14:** Brief read end-to-end. Clarifying Qs answered (docker-compose local, seed script for API key, `git init` no remote, denormalize trace fields). Plan drafted above. Beginning PR 1 (scaffold).
+- **2026-05-14:** PR 1 (`chore: phase 1 scaffold`) merged at `d35093b`. Sanity checks all green (typecheck, lint, format, test, build). User switched the working mode to "do everything yourself; don't ask every time" — saved to memory; will pause only at end-of-phase gates from here on.
+- **2026-05-14:** PR 2 (`feat(db): postgres + clickhouse schemas`) — landed. Adds:
+  - `@lensight/shared`: zod schemas for `Span`, `IngestBatch`, LLM-span attributes; pricing table for OpenAI + Anthropic with prefix/alias resolution; `calculateCost()`. **10/10 unit tests pass.**
+  - `@lensight/db`: Drizzle schemas for `users`, `projects`, `api_keys`, `prompts`, `prompt_versions`; ULID primary keys (ulidx); `api-keys.ts` helpers (SHA-256 hashing, decision recorded); ClickHouse client wrapper; raw-SQL migration runner.
+  - ClickHouse DDL: `spans` (ReplacingMergeTree on span_id + inserted_at, partitioned by day, ordered by `(project_id, toStartOfHour(start_time), trace_id, span_id)`), `span_events`, `_schema_migrations`.
+  - Root scripts: `db:generate`, `db:migrate`, `db:seed`, `clickhouse:peek` — all routed through `dotenv-cli` so they pick up `.env` automatically.
+  - **End-to-end verified:** `docker compose up` → `pnpm db:migrate` → `pnpm db:seed` creates user/project/API key and writes `apps/demo/.env.local`. 5 Postgres tables + 3 ClickHouse tables observed.
+  - Hiccup logged for posterity: ClickHouse Alpine image's default `wget`-based healthcheck fails on Docker Desktop / WSL2 (the server binds external interfaces but not the container's `localhost` when IPv6 is disabled). Switched the healthcheck to `clickhouse-client --query=SELECT 1`. From the host, the HTTP interface works fine.
+  - New decision in DECISIONS.md: SHA-256 for API key hashing (not bcrypt/argon2) — keys are high-entropy random tokens, slow hashes only hurt latency without buying security.
 
 ---
 

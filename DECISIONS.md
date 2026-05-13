@@ -26,6 +26,18 @@ One paragraph per non-obvious technical decision: date, decision, alternatives c
 
 ---
 
+## 2026-05-14 — API key hashing: SHA-256, no bcrypt/argon2
+
+**Decision:** API keys are stored as `SHA-256(key)` hex. We do **not** use bcrypt or argon2. The schema also stores a `key_prefix` (first 16 chars) for UI display, never for lookup.
+
+**Alternatives considered:** argon2id (the modern slow-hash standard), bcrypt (legacy slow-hash).
+
+**Rationale:** Slow hashes exist to defeat dictionary attacks against low-entropy passwords. Our API keys are 32 random bytes (≈256 bits of entropy) — there is no dictionary that helps an attacker who has the database. Using argon2 would just add ~100ms of CPU per request to verify, which directly trades against ingestion latency, our primary SLO. SHA-256 is fast, deterministic, and lets us look up by an exact hash match on a unique index — which means there's no timing-attack surface in our code at all (the DB index does the equality check). When (if) we add user passwords in the future we will absolutely use argon2 — but those are a different threat model.
+
+**Implementation:** see [packages/db/src/postgres/api-keys.ts](packages/db/src/postgres/api-keys.ts). Key format: `lensight_sk_<32 random bytes base64url>`.
+
+---
+
 ## 2026-05-14 — Drizzle for Postgres only; ClickHouse DDL as raw SQL migrations
 
 **Decision:** Drizzle ORM owns the Postgres schema and migrations. ClickHouse DDL lives as numbered `.sql` files in `packages/db/clickhouse/migrations/` applied by a small Node runner.

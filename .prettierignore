@@ -9,3 +9,6 @@ pnpm-lock.yaml
 
 # User-owned source docs — not ours to reformat.
 claude-code-project-brief.md
+
+# Drizzle-generated artifacts: shape is owned by drizzle-kit.
+packages/db/drizzle/

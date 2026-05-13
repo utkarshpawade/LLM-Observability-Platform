@@ -22,11 +22,18 @@
     "clean": "pnpm -r exec rimraf dist .next .tsbuildinfo node_modules/.cache",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
-    "docker:reset": "docker compose down -v"
+    "docker:reset": "docker compose down -v",
+    "db:generate": "dotenv -e .env -- pnpm --filter @lensight/db run db:generate",
+    "db:migrate:postgres": "dotenv -e .env -- pnpm --filter @lensight/db run db:migrate:postgres",
+    "db:migrate:clickhouse": "dotenv -e .env -- pnpm --filter @lensight/db run db:migrate:clickhouse",
+    "db:migrate": "pnpm db:migrate:postgres && pnpm db:migrate:clickhouse",
+    "db:seed": "dotenv -e .env -- pnpm --filter @lensight/db run db:seed",
+    "clickhouse:peek": "dotenv -e .env -- pnpm --filter @lensight/db run clickhouse:peek"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
     "@types/node": "catalog:",
+    "dotenv-cli": "^7.4.4",
     "eslint": "catalog:",
     "globals": "catalog:",
     "prettier": "catalog:",

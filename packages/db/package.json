@@ -10,15 +10,39 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./postgres": {
+      "types": "./dist/postgres/index.d.ts",
+      "import": "./dist/postgres/index.js"
+    },
+    "./clickhouse": {
+      "types": "./dist/clickhouse/index.d.ts",
+      "import": "./dist/clickhouse/index.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
+    "db:migrate:postgres": "tsx scripts/migrate-postgres.ts",
+    "db:migrate:clickhouse": "tsx scripts/migrate-clickhouse.ts",
+    "db:migrate": "pnpm db:migrate:postgres && pnpm db:migrate:clickhouse",
+    "db:seed": "tsx scripts/seed.ts",
+    "clickhouse:peek": "tsx scripts/peek.ts"
+  },
+  "dependencies": {
+    "@clickhouse/client": "^1.10.1",
+    "@lensight/shared": "workspace:*",
+    "drizzle-orm": "^0.36.4",
+    "postgres": "^3.4.5",
+    "ulidx": "^2.4.1",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "drizzle-kit": "^0.28.1",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
