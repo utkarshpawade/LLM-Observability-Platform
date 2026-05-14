@@ -96,6 +96,23 @@ PR stack for Phase 1 (each independently reviewable):
   - **Full chain verified end-to-end:** the job enqueued by the PR 3 curl test was drained by the worker — `[worker] job 1 ok — 1 spans, 0 events`, Redis wait queue → 0, span `manual.test` visible in ClickHouse with `duration_ms: 53`.
   - Scope note: per-job bulk insert for Phase 1 (each job is already an SDK-batched set of spans; `@clickhouse/client` is configured with `async_insert` so ClickHouse batches server-side too). App-level cross-job micro-batching deferred to Phase 6 tuning — the brief puts batch-size tuning in Phase 6, not Phase 1.
   - `apps/worker` + `apps/demo` drop their `build` script: they run via `tsx` (which handles the source-pointing workspace deps), so there's no separate build artifact. `typecheck` still covers them; `pnpm build` builds the one real artifact (`apps/web`).
+- **2026-05-14:** PR 6 (`feat(demo): phase 1 smoke test`) — landed. Adds:
+  - `apps/demo`: a smoke test that emits one trace with 3 spans through `@lensight/sdk` — `research.request` (agent, root) → `retriever.search` (retrieval, + an event) + `synthesize.answer` (llm, gpt-4o, 42/88 tokens) — then `client.shutdown()` flushes and exits.
+  - **Full Phase 1 chain verified end-to-end:** `pnpm --filter @lensight/demo run smoke` → SDK flush → `POST /api/v1/traces` → BullMQ → worker (`job 2 ok — 3 spans, 1 events`) → ClickHouse. `clickhouse:peek` shows all 3 spans: `parent_span_id` linking the tree, `duration_ms` materialized by ClickHouse, `cost_usd: 0.000985` computed at ingestion, `user_id`/`tags` denormalized onto every span, the `index-hit` event in `span_events`.
+  - Env-loading fixes: `tsx` doesn't forward `--env-file*` flags → switched worker + demo to `node --env-file-if-exists=… --import tsx`. The demo loads only `apps/demo/.env.local` (the repo `.env` has an empty `LENSIGHT_API_KEY=` that would clobber the seeded one — later `--env-file` wins). Root `dev` wraps `dotenv -e .env` so the worker gets infra env under `pnpm dev`.
+  - `clickhouse:peek` now queries with `FINAL` so it shows logical rows, not pre-merge duplicates.
+  - README: real "Phase 1 smoke test" walkthrough, updated scripts table, Corepack-fallback note.
+
+### Phase 1 — DONE
+
+All six PRs landed (`d35093b` → `6c3d07b` → `a875962` → `d408fa3` → `c407d35` → PR 6). Definition of done met: ingestion works end-to-end, the demo script lands spans in ClickHouse, **59 unit tests** + **2 integration tests** pass, `typecheck`/`lint`/`format:check`/`build` all green. README has setup instructions + architecture diagram. **Awaiting sign-off before Phase 2** (brief §8).
+
+Not done / deliberately deferred (none block the Phase 1 DoD):
+
+- CI hasn't actually run — no git remote yet. The workflow is committed and ready; it'll fire on first push.
+- App-level cross-job insert micro-batching — Phase 6 tuning per the brief.
+- Streaming-response instrumentation in the SDK wrappers — non-streaming path only for now.
+- `@lensight/sdk` still exports TS source like the other workspace packages; the npm-publish build flip is a Phase 8 task.
 
 ---
 

@@ -19,10 +19,12 @@ interface Row {
 async function main(): Promise<void> {
   const client = getClickHouseClient();
   const result = await client.query({
+    // FINAL collapses ReplacingMergeTree duplicates so the peek shows logical
+    // rows, not whatever happens to be physically stored pre-merge.
     query: `
       SELECT project_id, trace_id, span_id, name, type, status,
              duration_ms, start_time, llm_model, cost_usd
-      FROM spans
+      FROM spans FINAL
       ORDER BY start_time DESC, span_id
       LIMIT 10
     `,

@@ -85,6 +85,10 @@ importers:
         version: 2.1.9(@types/node@22.19.19)
 
   apps/demo:
+    dependencies:
+      '@lensight/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

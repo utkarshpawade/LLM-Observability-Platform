@@ -2,7 +2,7 @@
 
 LLM observability platform — TypeScript SDK + Next.js dashboard + ClickHouse trace store, with prompt versioning and an eval harness. See [`claude-code-project-brief.md`](claude-code-project-brief.md) for the source-of-truth brief.
 
-> **Status:** Phase 1 (Foundations) — scaffolding only. Ingestion endpoint, worker, and SDK land in subsequent Phase 1 PRs. Track progress in [`PROGRESS.md`](PROGRESS.md); non-obvious technical choices live in [`DECISIONS.md`](DECISIONS.md).
+> **Status:** Phase 1 (Foundations) complete — ingestion works end-to-end (SDK → ingestion API → BullMQ → worker → ClickHouse). Track progress in [`PROGRESS.md`](PROGRESS.md); non-obvious technical choices live in [`DECISIONS.md`](DECISIONS.md).
 
 ---
 
@@ -63,9 +63,11 @@ packages/
 From a terminal in the repo root:
 
 ```sh
-# 1. Activate pnpm via Corepack (one-time, uses the version pinned in package.json)
+# 1. Get pnpm 9.12.3. Corepack is the clean route:
 corepack enable
 corepack prepare pnpm@9.12.3 --activate
+#    If Corepack can't write its shims (e.g. Node installed under Program Files
+#    on Windows without admin), fall back to: npm install -g pnpm@9.12.3
 
 # 2. Install workspace dependencies
 pnpm install
@@ -74,7 +76,11 @@ pnpm install
 cp .env.example .env       # on Windows PowerShell: Copy-Item .env.example .env
 pnpm docker:up             # postgres + clickhouse + redis (named volumes)
 
-# 4. Smoke check — these should all be green on the scaffold commit
+# 4. Apply migrations and seed a project + API key
+pnpm db:migrate            # Drizzle (Postgres) + raw-SQL (ClickHouse)
+pnpm db:seed               # creates a demo project + API key → apps/demo/.env.local
+
+# 5. Smoke check — all green
 pnpm typecheck
 pnpm lint
 pnpm format:check
@@ -88,25 +94,56 @@ Stop infra when you're done: `pnpm docker:down`. Wipe volumes (start fresh): `pn
 
 ## Useful scripts
 
-| Command             | What it does                                                   |
-| ------------------- | -------------------------------------------------------------- |
-| `pnpm dev`          | Runs `dev` in every workspace in parallel (Next, worker, etc.) |
-| `pnpm build`        | Builds every workspace                                         |
-| `pnpm typecheck`    | `tsc --noEmit` across all workspaces                           |
-| `pnpm lint`         | ESLint flat config across the repo                             |
-| `pnpm format`       | Prettier write                                                 |
-| `pnpm test`         | Vitest in every workspace                                      |
-| `pnpm docker:up`    | Start Postgres, ClickHouse, Redis                              |
-| `pnpm docker:down`  | Stop the local infra (preserves volumes)                       |
-| `pnpm docker:reset` | Stop + delete volumes (fresh DB)                               |
+| Command                 | What it does                                                        |
+| ----------------------- | ------------------------------------------------------------------- |
+| `pnpm dev`              | Runs `dev` in every workspace in parallel (Next dev + worker watch) |
+| `pnpm build`            | Builds every workspace that has a build step                        |
+| `pnpm typecheck`        | `tsc --noEmit` across all workspaces                                |
+| `pnpm lint`             | ESLint flat config across the repo                                  |
+| `pnpm format`           | Prettier write                                                      |
+| `pnpm test`             | Vitest unit tests in every workspace (no infra needed)              |
+| `pnpm test:integration` | Integration tests against the live docker-compose stack             |
+| `pnpm db:migrate`       | Apply Postgres (Drizzle) + ClickHouse (raw SQL) migrations          |
+| `pnpm db:generate`      | Regenerate the Drizzle migration after a schema change              |
+| `pnpm db:seed`          | Create a demo project + API key, write `apps/demo/.env.local`       |
+| `pnpm clickhouse:peek`  | Print the last 10 spans in ClickHouse                               |
+| `pnpm docker:up`        | Start Postgres, ClickHouse, Redis                                   |
+| `pnpm docker:down`      | Stop the local infra (preserves volumes)                            |
+| `pnpm docker:reset`     | Stop + delete volumes (fresh DB)                                    |
 
 ---
 
 ## Phase 1 smoke test
 
-_Lands in Phase 1 PR 6 — this section gets a real walkthrough + screenshot once the SDK and ingestion endpoint exist._
+End-to-end proof that ingestion works: the demo app emits a trace through
+`@lensight/sdk`, it flushes to the ingestion API, gets enqueued to BullMQ, the
+worker bulk-inserts it into ClickHouse.
 
-The plan: `pnpm db:seed` provisions a default project and API key (written into `apps/demo/.env.local`), then `pnpm --filter @lensight/demo run smoke` emits a trace with 3 nested spans through `@lensight/sdk`, which flushes them to `POST /api/v1/traces` on `apps/web`, which enqueues to BullMQ; the worker bulk-inserts to ClickHouse. A `pnpm clickhouse:peek` one-liner shows the rows.
+After the [first-time setup](#first-time-setup) above (docker up, migrate, seed):
+
+```sh
+# 1. Start the web app (ingestion API) and the worker. Leave this running.
+pnpm dev
+
+# 2. In a second terminal, emit a 3-span trace through the SDK:
+pnpm --filter @lensight/demo run smoke
+
+# 3. See the spans land in ClickHouse:
+pnpm clickhouse:peek
+```
+
+The demo emits this trace:
+
+```
+research.request        (agent, root)
+  ├─ retriever.search   (retrieval)   + a "index-hit" event
+  └─ synthesize.answer  (llm)         model gpt-4o, 42/88 tokens
+```
+
+`clickhouse:peek` shows all three spans with `parent_span_id` linking them,
+`duration_ms` computed by ClickHouse, and `cost_usd` computed at ingestion from
+the pricing table (`synthesize.answer` → `$0.000985`). Trace-level fields
+(`user_id`, `tags`) are denormalized onto every span.
 
 ---
 
