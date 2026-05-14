@@ -19,6 +19,7 @@
     "format:check": "prettier --check .",
     "test": "pnpm -r run test",
     "test:watch": "pnpm -r --parallel run test:watch",
+    "test:integration": "dotenv -e .env -- pnpm -r run test:integration",
     "clean": "pnpm -r exec rimraf dist .next .tsbuildinfo node_modules/.cache",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",

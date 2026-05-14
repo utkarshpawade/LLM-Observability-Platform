@@ -86,7 +86,16 @@ PR stack for Phase 1 (each independently reviewable):
   - **18 tests pass** (8 new route tests + 10 pricing).
   - **End-to-end verified** against the running stack: 401 (no auth), 401 (bad token), 400 (malformed), 202 (valid span); job confirmed in `bull:lensight.ingest:wait`.
   - Decision shift: workspace packages (`@lensight/shared`, `@lensight/db`) now export TS source directly (`main`/`exports` → `./src/*.ts`) so consumers always see latest source without a rebuild. `next.config.mjs` gains a webpack `extensionAlias` so Next resolves the `.js`-suffixed imports inside those TS sources. Will record in DECISIONS.md.
-  - Windows hiccups logged: `${PORT:-3000}` bash-expansion in the `start` script doesn't work cross-platform (hardcoded `3000`); Next reads `.env` from the *app* dir, not repo root (added `apps/web/.env.local`, gitignored); `localhost` → IPv6 on Windows while Docker forwards IPv4, so `.env.local` uses `127.0.0.1`.
+  - Windows hiccups logged: `${PORT:-3000}` bash-expansion in the `start` script doesn't work cross-platform (hardcoded `3000`); Next reads `.env` from the _app_ dir, not repo root (added `apps/web/.env.local`, gitignored); `localhost` → IPv6 on Windows while Docker forwards IPv4, so `.env.local` uses `127.0.0.1`.
+- **2026-05-14:** PR 4 (`feat(worker): clickhouse bulk inserter`) — landed. Adds:
+  - `apps/worker`: BullMQ consumer (`createIngestWorker`) → `processIngestJob` → bulk-insert `spans` + `span_events` into ClickHouse. Graceful shutdown on SIGINT/SIGTERM (drains in-flight jobs).
+  - `transform.ts`: `InboundSpan` → ClickHouse row mapping. Extracts hot-path LLM columns (model/provider/tokens/cost) from the attributes bag for `llm` spans; computes `cost_usd` via the pricing table when the SDK didn't supply it; degrades gracefully on malformed LLM attributes (null hot-path columns, raw JSON still stored). ISO → ClickHouse DateTime64 normalization.
+  - `process-job.ts`: the processor, extracted so the integration test can call it directly.
+  - **14 worker tests** — 12 unit (transform), 2 integration (`*.integration.test.ts`, run via `pnpm test:integration` against the live stack; verifies the `duration_ms` MATERIALIZED column, computed cost, and ReplacingMergeTree idempotency with `FINAL`).
+  - Test lanes: default `pnpm test` is unit-only (no infra, CI-safe); `pnpm test:integration` (dotenv-cli + `vitest --mode integration`) hits docker-compose. A Phase 6 CI job will run integration with service containers.
+  - **Full chain verified end-to-end:** the job enqueued by the PR 3 curl test was drained by the worker — `[worker] job 1 ok — 1 spans, 0 events`, Redis wait queue → 0, span `manual.test` visible in ClickHouse with `duration_ms: 53`.
+  - Scope note: per-job bulk insert for Phase 1 (each job is already an SDK-batched set of spans; `@clickhouse/client` is configured with `async_insert` so ClickHouse batches server-side too). App-level cross-job micro-batching deferred to Phase 6 tuning — the brief puts batch-size tuning in Phase 6, not Phase 1.
+  - `apps/worker` + `apps/demo` drop their `build` script: they run via `tsx` (which handles the source-pointing workspace deps), so there's no separate build artifact. `typecheck` still covers them; `pnpm build` builds the one real artifact (`apps/web`).
 
 ---
 
