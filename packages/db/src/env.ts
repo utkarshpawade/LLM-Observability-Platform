@@ -10,6 +10,7 @@ const schema = z.object({
   CLICKHOUSE_DATABASE: z.string().min(1).default("lensight"),
   CLICKHOUSE_USERNAME: z.string().min(1).default("lensight"),
   CLICKHOUSE_PASSWORD: z.string().default(""),
+  REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
 });
 
 export type DbEnv = z.infer<typeof schema>;

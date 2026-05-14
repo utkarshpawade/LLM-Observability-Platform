@@ -26,6 +26,18 @@ One paragraph per non-obvious technical decision: date, decision, alternatives c
 
 ---
 
+## 2026-05-14 — Workspace packages export TS source directly (until publish)
+
+**Decision:** `@lensight/shared` and `@lensight/db` set `main`/`types`/`exports` to point at `./src/*.ts` rather than `./dist/*.js`. Consumers (`apps/web`, `apps/worker`, `apps/demo`, scripts) import the TS source directly.
+
+**Alternatives considered:** Keep dist-based exports and run `pnpm -r build` (or a `pretypecheck` hook) before anything consumes a package. Or add a `"source"`/`"development"` export condition resolved only by dev tooling.
+
+**Rationale:** With dist-based exports, every edit to a shared package is invisible to downstream packages until you rebuild — which bit us immediately (added `queue.ts` to `@lensight/shared`, `@lensight/db` couldn't see it). Every consumer in this repo uses a TS-aware resolver: Next via `transpilePackages`, the worker/demo/scripts via `tsx`, tests via Vitest, and `tsc` for typechecking. None of them need pre-built JS. Pointing at source removes the rebuild step entirely and makes "go to definition" land on real code. The one cost: Next's webpack needs a `resolve.extensionAlias` so it follows the `.js`-suffixed imports inside the TS sources (the imports keep `.js` so the packages stay Node-ESM-correct if we ever do ship dist).
+
+**Revisit at:** Phase 8, when we publish `@lensight/sdk` to npm. Published packages must ship compiled `dist/` with dist-based exports; we'll add a `publishConfig` override or a build step at that point. `@lensight/sdk` itself keeps dist-based exports even now, since it's the one package explicitly destined for npm.
+
+---
+
 ## 2026-05-14 — API key hashing: SHA-256, no bcrypt/argon2
 
 **Decision:** API keys are stored as `SHA-256(key)` hex. We do **not** use bcrypt or argon2. The schema also stores a `key_prefix` (first 16 chars) for UI display, never for lookup.

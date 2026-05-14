@@ -78,6 +78,15 @@ PR stack for Phase 1 (each independently reviewable):
   - **End-to-end verified:** `docker compose up` → `pnpm db:migrate` → `pnpm db:seed` creates user/project/API key and writes `apps/demo/.env.local`. 5 Postgres tables + 3 ClickHouse tables observed.
   - Hiccup logged for posterity: ClickHouse Alpine image's default `wget`-based healthcheck fails on Docker Desktop / WSL2 (the server binds external interfaces but not the container's `localhost` when IPv6 is disabled). Switched the healthcheck to `clickhouse-client --query=SELECT 1`. From the host, the HTTP interface works fine.
   - New decision in DECISIONS.md: SHA-256 for API key hashing (not bcrypt/argon2) — keys are high-entropy random tokens, slow hashes only hurt latency without buying security.
+- **2026-05-14:** PR 3 (`feat(api): ingestion endpoint`) — landed. Adds:
+  - `apps/web` `POST /api/v1/traces`: bearer-token auth → zod-validate batch → enqueue `{ projectId, receivedAt, spans }` to BullMQ → 202. `projectId` is resolved server-side from the API key, never trusted from the client.
+  - `lib/auth.ts`: `authenticateApiKey()` — SHA-256 the token, look up on the unique hash index, reject revoked keys, fire-and-forget `last_used_at` bump.
+  - `@lensight/shared` `queue.ts`: `INGEST_QUEUE_NAME`, `ingestJobSchema`, `INGEST_JOB_OPTIONS` — the producer/consumer contract.
+  - `@lensight/db` `src/queue`: BullMQ + ioredis helpers (`getIngestQueue`, `createIngestWorker`, `getRedisConnection`).
+  - **18 tests pass** (8 new route tests + 10 pricing).
+  - **End-to-end verified** against the running stack: 401 (no auth), 401 (bad token), 400 (malformed), 202 (valid span); job confirmed in `bull:lensight.ingest:wait`.
+  - Decision shift: workspace packages (`@lensight/shared`, `@lensight/db`) now export TS source directly (`main`/`exports` → `./src/*.ts`) so consumers always see latest source without a rebuild. `next.config.mjs` gains a webpack `extensionAlias` so Next resolves the `.js`-suffixed imports inside those TS sources. Will record in DECISIONS.md.
+  - Windows hiccups logged: `${PORT:-3000}` bash-expansion in the `start` script doesn't work cross-platform (hardcoded `3000`); Next reads `.env` from the *app* dir, not repo root (added `apps/web/.env.local`, gitignored); `localhost` → IPv6 on Windows while Docker forwards IPv4, so `.env.local` uses `127.0.0.1`.
 
 ---
 
