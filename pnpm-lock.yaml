@@ -205,6 +205,13 @@ importers:
         version: 2.1.9(@types/node@22.19.19)
 
   packages/sdk:
+    dependencies:
+      '@lensight/shared':
+        specifier: workspace:*
+        version: link:../shared
+      ulidx:
+        specifier: ^2.4.1
+        version: 2.4.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
