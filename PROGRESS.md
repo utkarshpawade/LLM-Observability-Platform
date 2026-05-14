@@ -118,7 +118,31 @@ Not done / deliberately deferred (none block the Phase 1 DoD):
 
 ## Phase 2 — Trace Viewer
 
-_Not started. Awaiting Phase 1 sign-off per brief §8._
+**Goal (brief §6):** the visual heart — auth, project/API-key management, a trace list with filters + cursor pagination, and a trace detail viewer good enough to screenshot for the README.
+
+### Plan
+
+PR stack:
+
+1. **`feat(web): tRPC + auth seam`** — foundation.
+   - tRPC server + client (`@trpc/server`, `@trpc/client`, `@trpc/react-query`, React Query), base router + context (current user + db handles).
+   - Auth seam: `getCurrentUser()` — uses Clerk when `CLERK_SECRET_KEY` is set, else a dev-mode fallback resolving to the seeded user. Clerk middleware + `<ClerkProvider>` activate only when configured. This unblocks the whole phase without Clerk credentials; dropping in `CLERK_*` env vars switches it to real auth. Decision recorded in DECISIONS.md.
+   - Clerk user → Postgres `users` sync on first request.
+   - Tailwind for styling (the brief leaves CSS open; Tailwind is the standard Next.js choice and the phase needs screenshot-quality UI — flagged in DECISIONS.md).
+   - App shell: nav, layout.
+2. **`feat(projects): project + API key management`** — project list, create-project flow, API key generation (shown once, stored hashed), key list with revoke.
+3. **`feat(traces): trace list`** — trace list page, filters (time range, status, user_id, tags, name search), cursor pagination (timestamp + trace_id). ClickHouse query layer in `@lensight/db`.
+4. **`feat(traces): trace detail viewer`** — span tree (collapsible, indented, color-coded by type, latency bars) + span detail panel (pretty JSON + copy, chat-transcript render for llm spans, events timeline, error highlighting) + trace totals (latency / cost / tokens).
+5. **`feat(traces): full-text search`** — search across span input/output via ClickHouse string ops.
+
+### Risks / notes
+
+- **Clerk needs credentials.** Built behind the auth seam so the phase isn't blocked; the dev fallback uses the seeded user. The user provides `CLERK_PUBLISHABLE_KEY` + `CLERK_SECRET_KEY` whenever they want real auth — no code change needed.
+- **UI verification.** The agent can start the dev server, hit pages, check rendered HTML and the build, but cannot visually confirm pixel-level styling — that'll be called out in the phase summary.
+
+### Session log
+
+- **2026-05-14:** Phase 1 signed off. Phase 2 plan drafted. Beginning PR 1 (tRPC + auth seam).
 
 ---
 

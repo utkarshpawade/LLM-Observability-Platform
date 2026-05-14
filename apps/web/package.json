@@ -12,18 +12,26 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@clerk/nextjs": "^6.9.6",
     "@lensight/db": "workspace:*",
     "@lensight/shared": "workspace:*",
+    "@tanstack/react-query": "^5.62.7",
+    "@trpc/client": "^11.0.0",
+    "@trpc/react-query": "^11.0.0",
+    "@trpc/server": "^11.0.0",
     "drizzle-orm": "^0.36.4",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "superjson": "^2.2.2",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "tailwindcss": "^4.0.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -8,6 +8,13 @@
       "when": 1778702254338,
       "tag": "0000_talented_thunderbolt_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1778732696092,
+      "tag": "0001_left_skaar",
+      "breakpoints": true
     }
   ]
 }

@@ -26,6 +26,28 @@ One paragraph per non-obvious technical decision: date, decision, alternatives c
 
 ---
 
+## 2026-05-14 — Auth seam: Clerk in prod, dev-user fallback for local/test
+
+**Decision:** All of `apps/web` reads `getCurrentUser()` ([apps/web/src/lib/auth/current-user.ts](apps/web/src/lib/auth/current-user.ts)). It resolves one of two ways: real Clerk session when `CLERK_SECRET_KEY` + `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` are set, or the seeded `demo@lensight.local` user otherwise. `<ClerkProvider>` and the Clerk middleware are conditionally active on the same env check; the Clerk-specific module is loaded via dynamic `import()` so `@clerk/nextjs/server` never enters the dev-mode module graph.
+
+**Alternatives considered:** Require Clerk keys to do any Phase 2 work. Or build a throwaway dev login.
+
+**Rationale:** The brief (§3) picks Clerk, but Clerk needs an account + keys the agent can't provision — and blocking the entire trace-viewer phase on a credential is the wrong trade. The seam keeps local dev and tests zero-setup (no Clerk round-trip, no keys in CI) while making production auth a pure env-var drop: no code change to switch. The dev-user branch isn't throwaway — it's the fastest local loop and what tests run against. New `users.clerk_user_id` column (migration 0001) keys Clerk users to our rows.
+
+**Revisit at:** whenever the user supplies Clerk keys — set both env vars and the app switches over. If we later want dev *and* Clerk side-by-side, the seam already supports it per-request.
+
+---
+
+## 2026-05-14 — Tailwind CSS v4 for styling
+
+**Decision:** `apps/web` uses Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"` in globals.css, `@theme` for the design tokens). No `tailwind.config.js` — v4 is CSS-first.
+
+**Alternatives considered:** CSS Modules, plain CSS-in-JS (what the Phase 1 placeholder used), a component library.
+
+**Rationale:** §3 of the brief decided the stack but left CSS open. Phase 2's definition of done is "good enough that I'd screenshot it for the README" — that needs a real styling system, not inline styles. Tailwind is the de facto Next.js choice, keeps styling colocated with markup, and v4's `@theme` gives us a small set of named design tokens (the dark surfaces, the per-span-type accent colors) without a config file. This fills a gap §3 left open rather than swapping a decided choice.
+
+---
+
 ## 2026-05-14 — Workspace packages export TS source directly (until publish)
 
 **Decision:** `@lensight/shared` and `@lensight/db` set `main`/`types`/`exports` to point at `./src/*.ts` rather than `./dist/*.js`. Consumers (`apps/web`, `apps/worker`, `apps/demo`, scripts) import the TS source directly.

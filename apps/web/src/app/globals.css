@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/* Lensight runs dark — a trace viewer is something you stare at. */
+@theme {
+  --color-bg: #0b0d10;
+  --color-surface: #14171c;
+  --color-surface-2: #1b1f26;
+  --color-border: #2a2f38;
+  --color-fg: #e6e8eb;
+  --color-fg-muted: #9aa3af;
+  --color-accent: #5b9cff;
+
+  /* span-type accents — reused by the trace viewer */
+  --color-span-llm: #a78bfa;
+  --color-span-tool: #34d399;
+  --color-span-retrieval: #fbbf24;
+  --color-span-agent: #5b9cff;
+  --color-span-function: #9aa3af;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+body {
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}

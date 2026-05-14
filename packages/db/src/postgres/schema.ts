@@ -17,6 +17,9 @@ export const users = pgTable("users", {
   id: ulidPk(),
   email: text("email").notNull().unique(),
   name: text("name"),
+  // Set when the user came in through Clerk; null for the dev-mode seeded user.
+  // The auth seam (apps/web/src/lib/auth) keys Clerk users by this.
+  clerkUserId: text("clerk_user_id").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
