@@ -34,7 +34,7 @@ One paragraph per non-obvious technical decision: date, decision, alternatives c
 
 **Rationale:** The brief (§3) picks Clerk, but Clerk needs an account + keys the agent can't provision — and blocking the entire trace-viewer phase on a credential is the wrong trade. The seam keeps local dev and tests zero-setup (no Clerk round-trip, no keys in CI) while making production auth a pure env-var drop: no code change to switch. The dev-user branch isn't throwaway — it's the fastest local loop and what tests run against. New `users.clerk_user_id` column (migration 0001) keys Clerk users to our rows.
 
-**Revisit at:** whenever the user supplies Clerk keys — set both env vars and the app switches over. If we later want dev *and* Clerk side-by-side, the seam already supports it per-request.
+**Revisit at:** whenever the user supplies Clerk keys — set both env vars and the app switches over. If we later want dev _and_ Clerk side-by-side, the seam already supports it per-request.
 
 ---
 

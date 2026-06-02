@@ -9,7 +9,8 @@
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
     "lint": "next lint --max-warnings 0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:integration": "vitest run --mode integration"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.9.6",

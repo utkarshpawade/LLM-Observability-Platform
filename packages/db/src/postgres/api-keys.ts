@@ -48,9 +48,16 @@ export function extractBearer(authHeader: string | null | undefined): string | n
   if (authHeader === null || authHeader === undefined) return null;
   const trimmed = authHeader.trim();
   if (trimmed.length === 0) return null;
-  // Accept both `Bearer <token>` and a raw token, since some clients omit Bearer.
-  if (trimmed.toLowerCase().startsWith("bearer ")) {
-    return trimmed.slice(7).trim() || null;
+
+  // `Bearer <token>` — case-insensitive scheme, whitespace-separated.
+  const bearerMatch = /^bearer\s+(.+)$/i.exec(trimmed);
+  if (bearerMatch !== null) {
+    const token = (bearerMatch[1] ?? "").trim();
+    return token.length > 0 ? token : null;
   }
+  // A bare "Bearer" with nothing after it is not a usable token.
+  if (/^bearer$/i.test(trimmed)) return null;
+
+  // Accept a raw token too, since some clients omit the Bearer prefix.
   return trimmed;
 }
